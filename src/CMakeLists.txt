@@ -210,8 +210,9 @@ if(WIN32)
     # adds a manifest of its own beside the one in the .res file: "duplicate
     # resource: MANIFEST". CMake's link rule puts /MANIFEST:EMBED after the
     # link options and lld-link keeps the last one, so /MANIFEST:NO goes
-    # with the libraries, which come after it.
+    # with the libraries, which come after it (as one -Wl item: a bare
+    # "/MANIFEST:NO" item would be taken for a file to link).
     if(MSVC OR CMAKE_C_SIMULATE_ID STREQUAL "MSVC")
-        target_link_libraries(rg_launcher PRIVATE "-Xlinker" "/MANIFEST:NO")
+        target_link_libraries(rg_launcher PRIVATE "-Wl,/MANIFEST:NO")
     endif()
 endif()
