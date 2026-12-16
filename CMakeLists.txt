@@ -175,6 +175,12 @@ if(ANDROID AND RG_GS_SDLGPU AND NOT DQ8_SHADER_COMPILER)
 endif()
 if(RG_GS_SDLGPU)
     add_subdirectory(thirdparty/dq8-gfx "${CMAKE_BINARY_DIR}/dq8-gfx")
+    # Android: with the compile options above, SDL3's precompiled header no
+    # longer fits its C++ files (hidapi's hid.cpp: va_list in jni.h), though
+    # each file compiles without it. The game's own targets keep theirs.
+    if(ANDROID AND TARGET SDL3-static)
+        set_property(TARGET SDL3-static PROPERTY DISABLE_PRECOMPILE_HEADERS ON)
+    endif()
 endif()
 
 add_subdirectory(src)
