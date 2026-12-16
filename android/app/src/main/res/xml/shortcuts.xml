@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: "Change game folder" opens the setup screen. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="change_folder"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/change_folder"
+        android:shortcutLongLabel="@string/change_folder">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.darthsully.roguegalaxy"
+            android:targetClass="com.darthsully.roguegalaxy.SetupActivity">
+            <extra android:name="change_folder" android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>

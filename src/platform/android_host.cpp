@@ -3,6 +3,7 @@
 #if defined(__ANDROID__)
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 
@@ -16,7 +17,13 @@ void prepareHost()
 {
     SDL_SetMainReady();
 
-    const char *external = SDL_GetAndroidExternalStoragePath();
+    // The game folder the player chose (android/: SetupActivity), else the
+    // app's own files folder.
+    const char *external = std::getenv("RG_ANDROID_ROOT");
+    if (!external || !*external)
+    {
+        external = SDL_GetAndroidExternalStoragePath();
+    }
     if (!external || !*external)
     {
         __android_log_print(ANDROID_LOG_ERROR, "RogueGalaxy",

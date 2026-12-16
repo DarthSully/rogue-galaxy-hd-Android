@@ -67,30 +67,28 @@ To use another CMake 3.24 or newer: `-PrgCmakeVersion=<version>`, with
 
 ## Install and run
 
-With the phone on USB and USB debugging on:
+1. Install the APK on the phone.
+2. Copy the game files to a folder of your choice on the phone, for example
+   `Internal storage/RogueGalaxy`, with the PC (USB, File transfer) or any
+   other way: the `disc` folder (about 6.2 GB) and, for the HD movies and
+   textures, `textures` (HD-MOVIES.md; the movies are about 7 GB).
+3. Open the app. It asks for "All files access" (the game reads its files
+   and writes its saves with plain file paths), then for the game folder:
+   pick the folder that holds `disc`, or `disc` itself.
+
+The game then starts straight away; long-press the app icon for "Change
+game folder". Saves are kept in the game folder (`disc/mc0`), so they stay
+when the app is uninstalled, and so are the settings and the log, `rg.log`.
+
+The HD movies are 1080p HEVC Main10, decoded on the CPU: a recent phone
+should keep up; a movie the phone cannot decode in time plays as the game
+has it, and the HD movies option (F1 menu, Guide button or Back+Start)
+turns them off.
+
+With adb instead of a file manager:
 
 ```
 adb install -r android\app\build\outputs\apk\release\app-release.apk
-adb shell mkdir -p /sdcard/Android/data/com.darthsully.roguegalaxy/files/disc
-adb push disc\. /sdcard/Android/data/com.darthsully.roguegalaxy/files/disc/
+adb push disc /sdcard/RogueGalaxy/
+adb push textures /sdcard/RogueGalaxy/
 ```
-
-The disc takes about 6.2 GB on the phone. The HD movies, if you built
-them (HD-MOVIES.md, about 7 GB), go to `files/textures/SCUS-97490/movies`:
-
-```
-adb push textures\SCUS-97490\movies\. /sdcard/Android/data/com.darthsully.roguegalaxy/files/textures/SCUS-97490/movies/
-```
-
-They are 1080p HEVC Main10, decoded on the CPU: a recent phone should
-keep up; a movie the phone cannot decode in time plays as the game has
-it, and the HD movies option (F1 menu, Guide button or Back+Start)
-turns them off. Saves are kept beside it
-(`files/disc/mc0`), and the log is `files/rg.log`:
-
-```
-adb pull /sdcard/Android/data/com.darthsully.roguegalaxy/files/rg.log
-```
-
-Uninstalling the app deletes that folder, saves included: copy `disc/mc0`
-off the phone first.
