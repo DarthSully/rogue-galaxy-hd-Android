@@ -56,10 +56,15 @@ cd "$SRC"
 export TMPDIR="$WORK/tmp"
 mkdir -p "$TMPDIR"
 TARGET="aarch64-linux-android$API"
+# configure builds a few host helpers and looks for gcc by default, which a
+# Windows PC usually lacks; any host C compiler does (LLVM's clang works).
+HOST_CC="${HOST_CC:-$(command -v gcc || command -v cc || command -v clang || true)}"
+[[ -n "$HOST_CC" ]] || { echo "No host C compiler (gcc, cc or clang); set HOST_CC" >&2; exit 1; }
 ./configure \
     --prefix="$OUT/install" \
     --target-os=android --arch=aarch64 --cpu=armv8-a --enable-cross-compile \
     --sysroot="$SYSROOT" \
+    --host-cc="$HOST_CC" \
     --cc="$BIN/clang$EXE" --cxx="$BIN/clang++$EXE" \
     --ld="$BIN/clang$EXE" \
     --ar="$BIN/llvm-ar$EXE" --nm="$BIN/llvm-nm$EXE" \
