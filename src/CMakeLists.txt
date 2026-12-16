@@ -208,8 +208,10 @@ if(WIN32)
     endif()
     # clang for the MSVC target (not llvm-mingw) links with lld-link, which
     # adds a manifest of its own beside the one in the .res file: "duplicate
-    # resource: MANIFEST".
+    # resource: MANIFEST". CMake's link rule puts /MANIFEST:EMBED after the
+    # link options and lld-link keeps the last one, so /MANIFEST:NO goes
+    # with the libraries, which come after it.
     if(MSVC OR CMAKE_C_SIMULATE_ID STREQUAL "MSVC")
-        target_link_options(rg_launcher PRIVATE "LINKER:/MANIFEST:NO")
+        target_link_libraries(rg_launcher PRIVATE "-Xlinker" "/MANIFEST:NO")
     endif()
 endif()
