@@ -564,13 +564,7 @@ std::unique_ptr<dq8::ui::Overlay> createMenu(PS2Runtime &runtime, dq8::gfx::SdlG
     host.gameOptions = {
         // Camera and view
         {"sixty_fps", "60 frames per second",
-         "Twice the game's own 30. Takes effect at the next start.", true, 0, 0, 0, "", 1, true,
-#if defined(__ANDROID__)
-         // A phone has half the work to spare: the game's own 30 to start with.
-         false},
-#else
-         true},
-#endif
+         "Twice the game's own 30. Takes effect at the next start.", true, 0, 0, 0, "", 1, true, true},
         {"widescreen", "Widescreen", "A wider view that fills the window; menus stay 4:3.", false},
         {"widescreen_menus", "Widescreen menus", "Full-screen menus: 4:3 with borders, or stretched wide.", false, 0,
          1, 1, "", 1, true, false, {"Stretched", "4:3 pillarboxed"}},
