@@ -1,0 +1,35 @@
+Android: a host hook when a runtime thread is named
+
+The runtime names its busy threads (GameThread, VIF1, GIF, GSWorker).
+On Android the game places them on the fast cores and raises their
+priority (src/platform/android_host.cpp), through a weak
+ps2xHostThreadNamed called with the name. Elsewhere nothing changes.
+
+--- a/ps2xRuntime/include/ThreadNaming.h
++++ b/ps2xRuntime/include/ThreadNaming.h
+@@ -26,6 +26,13 @@
+ #include <pthread.h>
+ #endif
+ 
++#if defined(__ANDROID__)
++// Android: the host may place and prioritise the runtime's threads (the EE
++// game thread, VIF1, GIF, the GS worker) once they are named, on a phone's
++// fast cores ahead of everything else. Defined by the host, if at all.
++extern "C" void ps2xHostThreadNamed(const char *name) __attribute__((weak));
++#endif
++
+ namespace ThreadNaming
+ {
+     inline void SetCurrentThreadName(std::string_view name)
+@@ -49,5 +56,11 @@
+ #elif defined(__linux__)
+         pthread_setname_np(pthread_self(), name.data());
+ #endif
++#if defined(__ANDROID__)
++        if (ps2xHostThreadNamed)
++        {
++            ps2xHostThreadNamed(std::string(name).c_str());
++        }
++#endif
+     }
+ }

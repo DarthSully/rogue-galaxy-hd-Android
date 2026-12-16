@@ -99,7 +99,11 @@ inline unsigned int getcsr()
 
 inline void setcsr(unsigned int csr)
 {
-    uint64_t fpcr = readFpcr() & ~(kFpcrRMode | kFpcrFz);
+    // Writing FPCR or FPSR stalls the pipeline, and most calls (around each
+    // VU program, each GS packet) ask for the mode already set: only a
+    // change is written.
+    const uint64_t oldFpcr = readFpcr();
+    uint64_t fpcr = oldFpcr & ~(kFpcrRMode | kFpcrFz);
     switch (csr & 0x6000u)
     {
     case 0x2000u: fpcr |= 2ull << 22; break; // down
@@ -111,14 +115,21 @@ inline void setcsr(unsigned int csr)
     {
         fpcr |= kFpcrFz;
     }
-    writeFpcr(fpcr);
+    if (fpcr != oldFpcr)
+    {
+        writeFpcr(fpcr);
+    }
 
-    uint64_t fpsr = readFpsr();
+    const uint64_t oldFpsr = readFpsr();
+    uint64_t fpsr = oldFpsr;
     for (const FlagPair &flag : kFlags)
     {
         fpsr = (csr & flag.mxcsr) ? (fpsr | flag.fpsr) : (fpsr & ~flag.fpsr);
     }
-    writeFpsr(fpsr);
+    if (fpsr != oldFpsr)
+    {
+        writeFpsr(fpsr);
+    }
 }
 } // namespace rg_arm_fp
 

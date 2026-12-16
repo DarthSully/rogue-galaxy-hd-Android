@@ -94,6 +94,22 @@ include(cmake/framework_patches.cmake)
 # and the game's link inputs with the other; Ninja, matching them by case,
 # had no rule for the libraries, and a fresh build stopped at once
 # (2026-10-26; an existing build had them from before).
+# Android: code for today's phones rather than the first arm64 ones
+# (ARMv8.2: LSE atomics inline instead of outlined calls, which the
+# runtime's threads use all the time; fp16, dot product), tuned for a recent
+# big core, and without the NDK's stack protector and fortify checks: the
+# recompiled game is hundreds of thousands of small functions, each of which
+# paid for them. RG_ANDROID_ARCH/RG_ANDROID_TUNE choose otherwise.
+if(ANDROID)
+    set(RG_ANDROID_ARCH "armv8.2-a+fp16+dotprod" CACHE STRING "Android: -march for all native code")
+    set(RG_ANDROID_TUNE "cortex-x3" CACHE STRING "Android: -mtune (empty: none)")
+    set(rg_android_cpu_flags "-march=${RG_ANDROID_ARCH}")
+    if(RG_ANDROID_TUNE)
+        list(APPEND rg_android_cpu_flags "-mtune=${RG_ANDROID_TUNE}")
+    endif()
+    add_compile_options(${rg_android_cpu_flags} -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0)
+endif()
+
 # Android: the movies need FFmpeg, which the framework leaves off there.
 # tools/android/build_ffmpeg.sh builds it into build/ffmpeg-android (shared
 # arm64-v8a libraries, LGPL), and the APK packages them (android/).
@@ -111,6 +127,16 @@ add_subdirectory(thirdparty/PS2Recomp "${CMAKE_BINARY_DIR}/ps2recomp" EXCLUDE_FR
 # thread_local with a destructor (ps2_vu_detail::regionCounters) and the link
 # fails; the generated code, most of the executable, is not LTO'd anyway.
 set_property(TARGET ps2_runtime PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
+
+# The framework asks for plain ARMv8.0 (-march=armv8-a+fp+simd) for its own
+# targets; on Android the choice above wins (target options come last).
+if(ANDROID)
+    foreach(rg_framework_target IN ITEMS ps2_runtime ps2_iop)
+        if(TARGET ${rg_framework_target})
+            target_compile_options(${rg_framework_target} PRIVATE ${rg_android_cpu_flags})
+        endif()
+    endforeach()
+endif()
 
 # ARM64 (Android): the framework fetches sse2neon and defines USE_SSE2NEON,
 # but only for its own directory. Everything that links ps2_runtime gets them

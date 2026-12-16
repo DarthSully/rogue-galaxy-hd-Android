@@ -41,6 +41,7 @@ run `cmake -S . -B build/game` once after.
 | `0016-dispatch-jump-unwind.patch` | A jump the dispatcher hands back to the scheduler (an unresolved `jr`, or a direct jump to an address with no function) unwinds the host frames as a checkpoint does, and now counts as one for the forgiveness of 0010 and 0012 (`noteGuestUnwind`): a frameless function jumping back to its own entry through a register, sp unmoved, would have been taken for a stub's return by an outer call. Not seen in Rogue Galaxy; found by the 2026-10-20 afternoon review. |
 | `0019-arm64-ee-guest-flush.patch` | ARM64 (Android): the EE guest float mode of 0003 also flushes denormals there. The non-x86 path only set rounding toward zero with `fesetround`; with `src/platform/arm_host_fp.h`, which maps `_mm_getcsr`/`_mm_setcsr` onto FPCR on ARM64, the x86 line now runs there too. |
 | `0020-android-ffmpeg.patch` | Android: the runtime links a prebuilt FFmpeg there (`PS2X_FFMPEG_ANDROID_DIR`, `include/` and `lib/<ABI>/*.so`) instead of turning it off, so the movies decode. The game builds those libraries with `tools/android/build_ffmpeg.sh` and the APK packages them. |
+| `0021-android-thread-hook.patch` | Android: `ThreadNaming::SetCurrentThreadName` calls a weak `ps2xHostThreadNamed(name)`, which the game defines (`src/platform/android_host.cpp`) to put the busy threads (GameThread, VIF1, GIF, GSWorker) on the phone's fast cores at a raised priority. |
 
 A new patch is the output of `git -C thirdparty/PS2Recomp diff` for the
 files it changes, with the earlier patches applied.

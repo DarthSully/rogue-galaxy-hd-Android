@@ -220,7 +220,9 @@ int main(int argc, char **argv)
     // Redirected to a file (the launchers), stdout is fully buffered, and
     // a crash or a killed process loses its last lines.
     rg::platform::prepareHost();
+#if !defined(__ANDROID__) // there prepareHost() buffers it, flushed every second
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+#endif
     rg::debug::installCrashReport();
     try
     {
