@@ -10,7 +10,8 @@
 # Output: build/ffmpeg-android/include and build/ffmpeg-android/lib/arm64-v8a
 # (libavcodec.so and friends), where CMakeLists.txt and android/app/build.gradle
 # look for them. Runs in Git Bash or MSYS2 on Windows, or any Linux/macOS
-# shell, with GNU make; uses the NDK's clang.
+# shell; uses the NDK's clang, and GNU make from the PATH or else the one
+# the NDK carries (prebuilt/<host>/bin, for ndk-build).
 #
 #   ANDROID_NDK_HOME=C:/Android/Sdk/ndk/28.2.13676358 tools/android/build_ffmpeg.sh
 set -euo pipefail
@@ -33,6 +34,11 @@ BIN="${HOST_DIR%/}/bin"
 SYSROOT="${HOST_DIR%/}/sysroot"
 EXE=""
 [[ -f "$BIN/clang.exe" ]] && EXE=".exe"
+MAKE="$(command -v make || true)"
+if [[ -z "$MAKE" ]]; then
+    MAKE="$(ls "$NDK"/prebuilt/*/bin/make$EXE 2>/dev/null | head -n1)"
+fi
+[[ -n "$MAKE" ]] || { echo "GNU make not found (PATH or $NDK/prebuilt/*/bin)" >&2; exit 1; }
 
 mkdir -p "$WORK"
 cd "$WORK"
@@ -67,8 +73,8 @@ TARGET="aarch64-linux-android$API"
     --enable-protocol=file \
     --enable-swscale --enable-swresample
 
-make -j"$JOBS"
-make install
+"$MAKE" -j"$JOBS"
+"$MAKE" install
 
 rm -rf "$OUT/include" "$OUT/lib"
 mkdir -p "$OUT/lib/arm64-v8a"

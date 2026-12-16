@@ -40,7 +40,8 @@ python setup.py install --iso "C:\path\to\Rogue Galaxy (USA).iso"
 This verifies and extracts the disc into `disc\` and generates the C++
 under `build\generated\`, which the Android build compiles too.
 
-FFmpeg for Android, once (Git Bash or MSYS2, with GNU make; it downloads
+FFmpeg for Android, once (Git Bash or MSYS2; GNU make from the PATH or the
+NDK's own; it downloads
 FFmpeg's source from GitHub):
 
 ```
