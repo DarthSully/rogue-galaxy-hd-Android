@@ -60,6 +60,11 @@ TARGET="aarch64-linux-android$API"
 # Windows PC usually lacks; any host C compiler does (LLVM's clang works).
 HOST_CC="${HOST_CC:-$(command -v gcc || command -v cc || command -v clang || true)}"
 [[ -n "$HOST_CC" ]] || { echo "No host C compiler (gcc, cc or clang); set HOST_CC" >&2; exit 1; }
+# configure cannot take a path with a space ("C:/Program Files/LLVM"):
+# such a compiler goes by its name, found on the PATH.
+if [[ "$HOST_CC" == *" "* ]]; then
+    HOST_CC="$(basename "$HOST_CC")"
+fi
 ./configure \
     --prefix="$OUT/install" \
     --target-os=android --arch=aarch64 --cpu=armv8-a --enable-cross-compile \
