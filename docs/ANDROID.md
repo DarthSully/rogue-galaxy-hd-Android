@@ -6,8 +6,8 @@ game's code, recompiled from your disc: it is for your own device and is
 never to be shared (see [SHARING.md](SHARING.md)).
 
 First milestone: plays with a controller (Bluetooth or USB). No touch
-controls yet, and no movies (FFmpeg is not built for Android yet: the game's
-movies show what the runtime shows without it, and HD movies are off).
+controls yet. Cutscenes play through FFmpeg built for Android (below), the
+game's own movies and, if you copy them over, the HD movies.
 
 ## What the port changes
 
@@ -22,7 +22,12 @@ movies show what the runtime shows without it, and HD movies are off).
   directory, and stdout/stderr go to `rg.log` there.
 - `src/CMakeLists.txt`: on Android the game is `libmain.so`, run by SDL3's
   Java activity (`android/`); the shaders are compiled with the NDK's glslc.
-- `src/movie_hd.cpp`: without FFmpeg the HD movies are stubbed off.
+- FFmpeg: `tools/android/build_ffmpeg.sh` builds FFmpeg 7.1 (as on
+  Windows, LGPL) as shared arm64 libraries with only what the movies need:
+  MPEG-1/2 (the game's movies), HEVC in Matroska (the HD movies), swscale.
+  Patch 0020 lets the runtime link them on Android, and the APK packages
+  them. `-DRG_ANDROID_FFMPEG=OFF` builds without (no movies; `movie_hd.cpp`
+  stubs the HD ones off).
 
 ## Build
 
@@ -34,6 +39,15 @@ python setup.py install --iso "C:\path\to\Rogue Galaxy (USA).iso"
 
 This verifies and extracts the disc into `disc\` and generates the C++
 under `build\generated\`, which the Android build compiles too.
+
+FFmpeg for Android, once (Git Bash or MSYS2, with GNU make; it downloads
+FFmpeg's source from GitHub):
+
+```
+ANDROID_NDK_HOME=C:/Android/Sdk/ndk/28.2.13676358 tools/android/build_ffmpeg.sh
+```
+
+It leaves `build\ffmpeg-android\include` and `build\ffmpeg-android\lib\arm64-v8a`.
 
 The Android tools: JDK 17, and the Android SDK with
 `platform-tools`, `platforms;android-35`, `build-tools;35.0.0`,
@@ -60,7 +74,17 @@ adb shell mkdir -p /sdcard/Android/data/com.darthsully.roguegalaxy/files/disc
 adb push disc\. /sdcard/Android/data/com.darthsully.roguegalaxy/files/disc/
 ```
 
-The disc takes about 6.2 GB on the phone. Saves are kept beside it
+The disc takes about 6.2 GB on the phone. The HD movies, if you built
+them (HD-MOVIES.md, about 7 GB), go to `files/textures/SCUS-97490/movies`:
+
+```
+adb push textures\SCUS-97490\movies\. /sdcard/Android/data/com.darthsully.roguegalaxy/files/textures/SCUS-97490/movies/
+```
+
+They are 1080p HEVC Main10, decoded on the CPU: a recent phone should
+keep up; a movie the phone cannot decode in time plays as the game has
+it, and the HD movies option (F1 menu, Guide button or Back+Start)
+turns them off. Saves are kept beside it
 (`files/disc/mc0`), and the log is `files/rg.log`:
 
 ```

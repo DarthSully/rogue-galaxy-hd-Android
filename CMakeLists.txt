@@ -94,6 +94,16 @@ include(cmake/framework_patches.cmake)
 # and the game's link inputs with the other; Ninja, matching them by case,
 # had no rule for the libraries, and a fresh build stopped at once
 # (2026-10-26; an existing build had them from before).
+# Android: the movies need FFmpeg, which the framework leaves off there.
+# tools/android/build_ffmpeg.sh builds it into build/ffmpeg-android (shared
+# arm64-v8a libraries, LGPL), and the APK packages them (android/).
+if(ANDROID)
+    option(RG_ANDROID_FFMPEG "Android: decode the movies with FFmpeg from build/ffmpeg-android" ON)
+    set(PS2X_ENABLE_FFMPEG ${RG_ANDROID_FFMPEG} CACHE BOOL "Enable FFmpeg-backed MPEG video decoding" FORCE)
+    set(PS2X_FFMPEG_ANDROID_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/ffmpeg-android" CACHE PATH
+        "FFmpeg for Android: include/ and lib/<ABI>/")
+endif()
+
 add_subdirectory(thirdparty/PS2Recomp "${CMAKE_BINARY_DIR}/ps2recomp" EXCLUDE_FROM_ALL)
 
 # The runtime asks for link-time optimization in Release. With clang on

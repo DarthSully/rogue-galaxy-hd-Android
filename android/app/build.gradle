@@ -61,6 +61,14 @@ android {
         }
     }
 
+    // FFmpeg for the movies (tools/android/build_ffmpeg.sh), loaded with
+    // libmain.so: build/ffmpeg-android/lib/arm64-v8a/*.so.
+    sourceSets {
+        main {
+            jniLibs.srcDirs += ['../../build/ffmpeg-android/lib']
+        }
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging true

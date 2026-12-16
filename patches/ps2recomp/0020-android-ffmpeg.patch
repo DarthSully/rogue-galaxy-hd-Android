@@ -1,0 +1,32 @@
+Android: link a prebuilt FFmpeg (include/ and lib/<ABI>/*.so)
+
+The runtime turned FFmpeg off on Android, so the PS2 movies (IPU)
+decoded to stub frames. With PS2X_ENABLE_FFMPEG on, PS2X_FFMPEG_ANDROID_DIR
+names shared libraries built for the app (the game builds them with
+tools/android/build_ffmpeg.sh and packages them in the APK).
+
+--- a/ps2xRuntime/CMakeLists.txt
++++ b/ps2xRuntime/CMakeLists.txt
+@@ -341,6 +341,22 @@
+         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyFfmpegDlls.cmake"
+         CACHE INTERNAL
+         "Script used to stage FFmpeg runtime DLLs beside executables")
++elseif(PS2X_IS_ANDROID)
++    # Shared arm64-v8a libraries built for the app (the game's
++    # tools/android/build_ffmpeg.sh): <dir>/include and
++    # <dir>/lib/<ABI>/lib*.so, which the APK packages beside the game.
++    set(PS2X_FFMPEG_ANDROID_DIR "" CACHE PATH "FFmpeg for Android: include/ and lib/<ABI>/")
++    set(ps2x_ffmpeg_android_lib "${PS2X_FFMPEG_ANDROID_DIR}/lib/${ANDROID_ABI}")
++    if(NOT EXISTS "${PS2X_FFMPEG_ANDROID_DIR}/include/libavcodec/avcodec.h" OR
++       NOT EXISTS "${ps2x_ffmpeg_android_lib}/libavcodec.so")
++        message(FATAL_ERROR "FFmpeg for Android not found under '${PS2X_FFMPEG_ANDROID_DIR}' "
++                            "(include/ and lib/${ANDROID_ABI}/); build it or set PS2X_ENABLE_FFMPEG=OFF")
++    endif()
++    add_library(ffmpeg INTERFACE)
++    target_include_directories(ffmpeg SYSTEM INTERFACE "${PS2X_FFMPEG_ANDROID_DIR}/include")
++    foreach(ps2x_ffmpeg_lib IN ITEMS avcodec avformat avutil swresample swscale)
++        target_link_libraries(ffmpeg INTERFACE "${ps2x_ffmpeg_android_lib}/lib${ps2x_ffmpeg_lib}.so")
++    endforeach()
+ else()
+     find_package(PkgConfig REQUIRED)
+     pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET GLOBAL
