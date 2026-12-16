@@ -487,7 +487,7 @@ bool openWindow()
 std::chrono::milliseconds roundPause(int replayDefault)
 {
     const char *value = std::getenv("RG_PROFILE_INTERVAL_MS");
-    return std::chrono::milliseconds(value && *value ? std::max(0, std::atoi(value)) : replayDefault);
+    return std::chrono::milliseconds(value && *value ? (std::max)(0, std::atoi(value)) : replayDefault);
 }
 
 void runReplay(const std::string &path, double before, double after)
