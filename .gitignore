@@ -44,3 +44,9 @@ Thumbs.db
 # The setup (tools/setup, Install.bat): what it finished in this folder.
 /rg-install.json
 /rg-install.json.tmp
+
+# Android (android/): Gradle state and outputs; the native build goes to build/android-cxx.
+/android/.gradle/
+/android/app/build/
+/android/app/.cxx/
+/android/local.properties

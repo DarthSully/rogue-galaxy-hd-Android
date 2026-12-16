@@ -1,0 +1,71 @@
+# Android (work in progress)
+
+Rogue Galaxy built for a 64-bit ARM Android phone (arm64-v8a, Android 10 or
+newer, Vulkan 1.1), from your own disc, on your own PC. The APK holds the
+game's code, recompiled from your disc: it is for your own device and is
+never to be shared (see [SHARING.md](SHARING.md)).
+
+First milestone: plays with a controller (Bluetooth or USB). No touch
+controls yet, and no movies (FFmpeg is not built for Android yet: the game's
+movies show what the runtime shows without it, and HD movies are off).
+
+## What the port changes
+
+- `src/platform/arm_host_fp.h`: on ARM64, `_mm_getcsr`/`_mm_setcsr` map the
+  whole MXCSR (rounding, flush-to-zero, flags) onto FPCR/FPSR, so the PS2
+  rounding the runtime and the game set (patches 0003/0004/0019,
+  `vif1_thread.cpp`) holds there too. Force-included on ARM64 by
+  `CMakeLists.txt`, which also gives every target sse2neon and
+  `USE_SSE2NEON`.
+- `src/platform/host_simd.h`: SSE intrinsics on any host (sse2neon on ARM64).
+- `src/platform/android_host.cpp`: the app's files folder is the current
+  directory, and stdout/stderr go to `rg.log` there.
+- `src/CMakeLists.txt`: on Android the game is `libmain.so`, run by SDL3's
+  Java activity (`android/`); the shaders are compiled with the NDK's glslc.
+- `src/movie_hd.cpp`: without FFmpeg the HD movies are stubbed off.
+
+## Build
+
+Once, on the PC (Windows), as for the PC game (BUILDING.md):
+
+```
+python setup.py install --iso "C:\path\to\Rogue Galaxy (USA).iso"
+```
+
+This verifies and extracts the disc into `disc\` and generates the C++
+under `build\generated\`, which the Android build compiles too.
+
+The Android tools: JDK 17, and the Android SDK with
+`platform-tools`, `platforms;android-35`, `build-tools;35.0.0`,
+`ndk;28.2.13676358` and `cmake;3.31.6` (`ANDROID_HOME` set). Then:
+
+```
+cd android
+gradlew.bat assembleRelease
+```
+
+The APK is `android\app\build\outputs\apk\release\app-release.apk` (signed
+with the debug key). The native build goes to `build\android-cxx`.
+
+To use another CMake 3.24 or newer: `-PrgCmakeVersion=<version>`, with
+`cmake.dir` in `android\local.properties` when it is not in the SDK.
+
+## Install and run
+
+With the phone on USB and USB debugging on:
+
+```
+adb install -r android\app\build\outputs\apk\release\app-release.apk
+adb shell mkdir -p /sdcard/Android/data/com.darthsully.roguegalaxy/files/disc
+adb push disc\. /sdcard/Android/data/com.darthsully.roguegalaxy/files/disc/
+```
+
+The disc takes about 6.2 GB on the phone. Saves are kept beside it
+(`files/disc/mc0`), and the log is `files/rg.log`:
+
+```
+adb pull /sdcard/Android/data/com.darthsully.roguegalaxy/files/rg.log
+```
+
+Uninstalling the app deletes that folder, saves included: copy `disc/mc0`
+off the phone first.

@@ -65,7 +65,10 @@ foreach(name IN LISTS RG_OVERLAYS)
     list(APPEND RG_OVERLAY_LIBS rg_generated_${name})
 endforeach()
 
-add_executable(roguegalaxy
+# The game: main(), the hooks, the menu and the debug aids. Android builds
+# it as libmain.so, which SDL's Java activity loads and whose main() it
+# calls (android/, RogueGalaxyActivity.getMainFunction()).
+set(rg_game_sources
     main.cpp
     graphics.cpp
     battle_rates.cpp
@@ -112,9 +115,20 @@ add_executable(roguegalaxy
     debug/stall_watch.cpp
     debug/selftest.cpp
 )
+if(ANDROID)
+    add_library(roguegalaxy SHARED ${rg_game_sources} platform/android_host.cpp)
+    set_target_properties(roguegalaxy PROPERTIES OUTPUT_NAME main)
+    target_link_libraries(roguegalaxy PRIVATE log android)
+    # SDL3 is linked statically: keep its JNI entry points (SDL_android.c,
+    # reached by the Java activity only) in the library.
+    target_link_options(roguegalaxy PRIVATE "-Wl,-u,JNI_OnLoad")
+else()
+    add_executable(roguegalaxy ${rg_game_sources})
+endif()
 target_include_directories(roguegalaxy PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(roguegalaxy PRIVATE rg_generated_main ${RG_OVERLAY_LIBS} ps2_runtime)
-target_compile_definitions(roguegalaxy PRIVATE RG_APP_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(roguegalaxy PRIVATE RG_APP_VERSION="${PROJECT_VERSION}"
+    RG_HAS_FFMPEG=$<BOOL:${PS2X_ENABLE_FFMPEG}>)
 # The commit this build is from, for the menu's About window (as of the last
 # configure): the REVISION file of a release's source archive, which is no
 # git checkout (tools/release/source_zip.py), or else git. Changed files make

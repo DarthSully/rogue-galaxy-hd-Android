@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 
+#include "platform/android_host.h"
 #include "debug/call_trace.h"
 #include "debug/crash_report.h"
 #include "debug/hw_watch.h"
@@ -218,6 +219,7 @@ int main(int argc, char **argv)
     int status = 1;
     // Redirected to a file (the launchers), stdout is fully buffered, and
     // a crash or a killed process loses its last lines.
+    rg::platform::prepareHost();
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     rg::debug::installCrashReport();
     try

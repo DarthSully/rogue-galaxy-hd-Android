@@ -102,9 +102,41 @@ add_subdirectory(thirdparty/PS2Recomp "${CMAKE_BINARY_DIR}/ps2recomp" EXCLUDE_FR
 # fails; the generated code, most of the executable, is not LTO'd anyway.
 set_property(TARGET ps2_runtime PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
 
+# ARM64 (Android): the framework fetches sse2neon and defines USE_SSE2NEON,
+# but only for its own directory. Everything that links ps2_runtime gets them
+# here: the generated code and the game call SSE intrinsics through the
+# runtime's headers. platform/arm_host_fp.h, force-included, gives
+# _mm_getcsr/_mm_setcsr the whole MXCSR (rounding, FTZ/DAZ, flags) over
+# FPCR/FPSR, which sse2neon maps only in part.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+    set(RG_HOST_ARM64 ON)
+    include(FetchContent)
+    FetchContent_GetProperties(sse2neon)
+    if(NOT sse2neon_SOURCE_DIR)
+        message(FATAL_ERROR "ARM64 build, but the framework did not fetch sse2neon")
+    endif()
+    target_include_directories(ps2_runtime SYSTEM PUBLIC "${sse2neon_SOURCE_DIR}")
+    target_compile_definitions(ps2_runtime PUBLIC USE_SSE2NEON)
+    target_compile_options(ps2_runtime PUBLIC
+        "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/arm_host_fp.h>")
+else()
+    set(RG_HOST_ARM64 OFF)
+endif()
+
 # The hardware GS backend (SDL3 GPU, from DQ8-Recompiled). Configuring
 # downloads and builds SDL3, and glslang when no GLSL compiler is installed.
 option(RG_GS_SDLGPU "Build the SDL3 GPU GS backend" ON)
+# Android: shaders are compiled on the build machine, so a glslang fetched
+# and built for the phone would not run. The NDK carries glslc for its host.
+if(ANDROID AND RG_GS_SDLGPU AND NOT DQ8_SHADER_COMPILER)
+    file(GLOB rg_ndk_glslc "${ANDROID_NDK}/shader-tools/*/glslc" "${ANDROID_NDK}/shader-tools/*/glslc.exe")
+    if(NOT rg_ndk_glslc)
+        message(FATAL_ERROR "No glslc under ${ANDROID_NDK}/shader-tools; set DQ8_SHADER_COMPILER")
+    endif()
+    list(GET rg_ndk_glslc 0 rg_ndk_glslc)
+    set(DQ8_SHADER_COMPILER "${rg_ndk_glslc}" CACHE FILEPATH "GLSL compiler for the SDL GPU shaders" FORCE)
+    set(DQ8_SHADER_COMPILER_KIND glslc)
+endif()
 if(RG_GS_SDLGPU)
     add_subdirectory(thirdparty/dq8-gfx "${CMAKE_BINARY_DIR}/dq8-gfx")
 endif()

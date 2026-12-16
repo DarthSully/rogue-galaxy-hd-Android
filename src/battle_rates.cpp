@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include <smmintrin.h>
+#include "platform/host_simd.h"
 
 #include "ps2_runtime.h"
 #include "scene_timing.h"

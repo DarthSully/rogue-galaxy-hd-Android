@@ -1,5 +1,10 @@
 #include "movie_hd.h"
 
+// Without FFmpeg (Android, for now: the runtime builds none there) the HD
+// movies cannot be decoded: the stubs at the end keep them off, and the
+// game's own movies play as the runtime shows them.
+#if !defined(RG_HAS_FFMPEG) || RG_HAS_FFMPEG
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -895,3 +900,25 @@ int fileCount()
 }
 
 } // namespace rg::hdmovie
+
+#else // no FFmpeg
+
+namespace rg::hdmovie
+{
+void install(PS2Runtime &) {}
+void setEnabled(bool) {}
+bool enabled()
+{
+    return false;
+}
+std::string folder()
+{
+    return {};
+}
+int fileCount()
+{
+    return 0;
+}
+} // namespace rg::hdmovie
+
+#endif

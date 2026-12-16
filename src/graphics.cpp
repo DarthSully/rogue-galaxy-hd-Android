@@ -816,7 +816,11 @@ Setup::Setup(PS2Runtime &runtime)
         const bool showFps = env("RG_SHOW_FPS", "0") != "0";
         if (showFps && noWindow)
         {
+#if defined(_WIN32)
             _putenv("DQ8_GFX_SHOW_FPS=1");
+#else
+            setenv("DQ8_GFX_SHOW_FPS", "1", 1);
+#endif
         }
         std::string error;
         std::unique_ptr<dq8::gfx::SdlGpuBackend> sdl = dq8::gfx::createSdlGpuBackend(error);

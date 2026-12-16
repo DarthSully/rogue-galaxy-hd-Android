@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-#include <xmmintrin.h>
+#include "platform/host_simd.h"
 
 #include "ThreadNaming.h"
 #include "ps2_runtime.h"

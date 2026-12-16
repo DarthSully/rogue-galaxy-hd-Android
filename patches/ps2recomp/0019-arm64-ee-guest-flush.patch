@@ -1,0 +1,21 @@
+ARM64: EE guest float mode flushes denormals too
+
+On ARM64 the EE thread only set rounding toward zero (std::fesetround),
+while x86 also sets FTZ/DAZ as the PS2 FPU does. With the game's
+MXCSR-over-FPCR shim (src/platform/arm_host_fp.h, force-included on ARM64)
+the x86 path does both there as well.
+
+--- a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
++++ b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
+@@ -2112,7 +2112,10 @@
+     {
+         return;
+     }
+-#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
++#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86) || \
++    (defined(__aarch64__) && defined(USE_SSE2NEON))
++    // ARM64: the game's platform/arm_host_fp.h maps this MXCSR onto FPCR
++    // (round toward zero, FZ), so flushing matches x86 there too.
+     _mm_setcsr((_mm_getcsr() & ~0x6000u) | 0x6000u /* toward zero */ | 0x8000u /* FTZ */ | 0x0040u /* DAZ */);
+ #else
+     std::fesetround(FE_TOWARDZERO);

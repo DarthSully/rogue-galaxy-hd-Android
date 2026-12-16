@@ -1,0 +1,69 @@
+// Rogue Galaxy for Android: the game (../../CMakeLists.txt) built as
+// libmain.so for arm64-v8a, run by SDL3's Java activity.
+//
+// It links the C++ that `python setup.py recompile` generated from your own
+// disc under build/generated: run the PC setup first (docs/ANDROID.md). The
+// APK therefore holds game code and is for your own device only.
+
+plugins {
+    id 'com.android.application'
+}
+
+def rgCmakeVersion = project.findProperty('rgCmakeVersion') ?: '3.31.6'
+def rgBuildType = project.findProperty('rgBuildType') ?: 'Release'
+
+android {
+    namespace 'com.darthsully.roguegalaxy'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'com.darthsully.roguegalaxy'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_BUILD_TYPE=${rgBuildType}",
+                        '-DANDROID_STL=c++_static',
+                        '-DANDROID_CPP_FEATURES=rtti exceptions',
+                        '-DRG_GS_SDLGPU=ON'
+                targets 'roguegalaxy'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path '../../CMakeLists.txt'
+            version rgCmakeVersion
+            // Outside android/: the generated code is large, and the build
+            // folder of the PC game stays separate.
+            buildStagingDirectory '../../build/android-cxx'
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            jniDebuggable true
+        }
+        release {
+            minifyEnabled false
+            // Your own APK for your own phone: signed with the debug key.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+}
