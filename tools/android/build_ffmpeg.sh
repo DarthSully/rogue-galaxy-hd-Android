@@ -51,6 +51,10 @@ if [[ ! -f "$SRC/configure" ]]; then
 fi
 
 cd "$SRC"
+# Git Bash hands TMPDIR/TEMP over as Windows paths (C:\Users\...), whose
+# backslashes configure strips: its sanity test then fails. A POSIX one:
+export TMPDIR="$WORK/tmp"
+mkdir -p "$TMPDIR"
 TARGET="aarch64-linux-android$API"
 ./configure \
     --prefix="$OUT/install" \
