@@ -206,4 +206,10 @@ if(WIN32)
     if(MINGW)
         target_link_options(rg_launcher PRIVATE -static)
     endif()
+    # clang for the MSVC target (not llvm-mingw) links with lld-link, which
+    # adds a manifest of its own beside the one in the .res file: "duplicate
+    # resource: MANIFEST".
+    if(MSVC OR CMAKE_C_SIMULATE_ID STREQUAL "MSVC")
+        target_link_options(rg_launcher PRIVATE "LINKER:/MANIFEST:NO")
+    endif()
 endif()
