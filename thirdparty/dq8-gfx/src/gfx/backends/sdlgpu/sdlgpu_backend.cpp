@@ -3098,6 +3098,22 @@ struct SdlGpuBackend::Impl {
                                         : 0.0);
             previousResolveNanos = targetStats().resolveNanos;
             line += buf;
+            {
+                // Blocked on the GPU, per frame (Rogue Galaxy: added).
+                static uint64_t previousWaits[4] = {};
+                auto &waits = gpuWaitNanos();
+                const uint64_t now[4] = {waits.pending.load(), waits.download.load(),
+                                         waits.displayed.load(), waits.swapchain.load()};
+                const double frames = static_cast<double>(std::max<uint32_t>(1u, interval));
+                char waitBuf[160];
+                std::snprintf(waitBuf, sizeof(waitBuf),
+                              " | gpu waits ms/frame: worker-fence %.2f download %.2f shown %.2f swapchain %.2f",
+                              (now[0] - previousWaits[0]) / 1e6 / frames, (now[1] - previousWaits[1]) / 1e6 / frames,
+                              (now[2] - previousWaits[2]) / 1e6 / frames, (now[3] - previousWaits[3]) / 1e6 / frames);
+                for (int i = 0; i < 4; ++i)
+                    previousWaits[i] = now[i];
+                line += waitBuf;
+            }
             // New draw pipelines and what creating them cost (Rogue Galaxy:
             // added): a compile stalls the worker the first time a state is
             // drawn.
@@ -3618,7 +3634,12 @@ struct SdlGpuBackend::Impl {
             return false;
         };
         if (slot && slot->displayed) {
-            if (!SDL_WaitForGPUFences(device.handle(), true, &slot->displayed, 1))
+            bool shown;
+            {
+                GpuWaitTimer timer(gpuWaitNanos().displayed);
+                shown = SDL_WaitForGPUFences(device.handle(), true, &slot->displayed, 1);
+            }
+            if (!shown)
                 return fail("SDL_WaitForGPUFences(previous display): ");
             SDL_ReleaseGPUFence(device.handle(), slot->displayed);
             slot->displayed = nullptr;
@@ -3632,8 +3653,13 @@ struct SdlGpuBackend::Impl {
         SDL_GPUTexture *swapchain = nullptr;
         uint32_t swapchainWidth = 0u;
         uint32_t swapchainHeight = 0u;
-        if (!SDL_WaitAndAcquireGPUSwapchainTexture(commands, window, &swapchain,
-                                                   &swapchainWidth, &swapchainHeight)) {
+        bool acquired;
+        {
+            GpuWaitTimer timer(gpuWaitNanos().swapchain);
+            acquired = SDL_WaitAndAcquireGPUSwapchainTexture(commands, window, &swapchain,
+                                                             &swapchainWidth, &swapchainHeight);
+        }
+        if (!acquired) {
             SDL_CancelGPUCommandBuffer(commands);
             return fail("SDL_WaitAndAcquireGPUSwapchainTexture: ");
         }

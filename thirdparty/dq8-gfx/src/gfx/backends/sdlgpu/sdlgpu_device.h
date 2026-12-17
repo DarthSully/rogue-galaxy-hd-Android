@@ -8,7 +8,10 @@
 
 #include <SDL3/SDL_gpu.h>
 
+#include <SDL3/SDL_timer.h>
+
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -16,6 +19,27 @@
 #include <vector>
 
 namespace dq8::gfx {
+
+// Wall time threads spend blocked on the GPU, for the stats line: the
+// worker waiting for queued work (budget/fence), the display thread
+// waiting for the last frame shown and for a swapchain image (Rogue
+// Galaxy: added).
+struct GpuWaitNanos {
+    std::atomic<uint64_t> pending{0u};
+    std::atomic<uint64_t> download{0u};
+    std::atomic<uint64_t> displayed{0u};
+    std::atomic<uint64_t> swapchain{0u};
+};
+GpuWaitNanos &gpuWaitNanos();
+
+class GpuWaitTimer {
+public:
+    explicit GpuWaitTimer(std::atomic<uint64_t> &sink) : m_sink(sink), m_start(SDL_GetTicksNS()) {}
+    ~GpuWaitTimer() { m_sink.fetch_add(SDL_GetTicksNS() - m_start, std::memory_order_relaxed); }
+private:
+    std::atomic<uint64_t> &m_sink;
+    uint64_t m_start;
+};
 
 // How a GS ALPHA equation was mapped onto the host blend unit.
 //

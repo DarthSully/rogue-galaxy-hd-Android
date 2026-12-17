@@ -28,6 +28,12 @@
 
 namespace dq8::gfx {
 
+GpuWaitNanos &gpuWaitNanos() {
+    static GpuWaitNanos waits;
+    return waits;
+}
+
+
 namespace {
 
 // The GS blend equation is linear in Cs and Cd, so each operand's coefficient
@@ -955,7 +961,11 @@ bool SdlGpuDevice::downloadTexture(SDL_GPUTexture *texture, uint32_t width, uint
         return false;
     }
     SDL_GPUFence *fences[] = {fence};
-    const bool waited = SDL_WaitForGPUFences(device, true, fences, 1u);
+    bool waited;
+    {
+        GpuWaitTimer timer(gpuWaitNanos().download);
+        waited = SDL_WaitForGPUFences(device, true, fences, 1u);
+    }
     SDL_ReleaseGPUFence(device, fence);
     if (!waited) {
         error = std::string("SDL_WaitForGPUFences(download): ") + SDL_GetError();
@@ -1010,7 +1020,11 @@ bool SdlGpuDevice::submitPendingAndWait(std::string &error) {
         if (it->serial != serial)
             continue;
         SDL_GPUFence *fences[] = {it->fence};
-        const bool waited = SDL_WaitForGPUFences(m_device, true, fences, 1u);
+        bool waited;
+        {
+            GpuWaitTimer timer(gpuWaitNanos().pending);
+            waited = SDL_WaitForGPUFences(m_device, true, fences, 1u);
+        }
         if (!waited)
             error = std::string("SDL_WaitForGPUFences(pending): ") + SDL_GetError();
         SDL_ReleaseGPUFence(m_device, it->fence);
