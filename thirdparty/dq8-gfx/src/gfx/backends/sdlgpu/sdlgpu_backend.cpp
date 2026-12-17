@@ -170,6 +170,10 @@ struct DrawBatch {
     SDL_Rect scissor{};
     GsRegion written{};
     GsRegion overwritten{};
+    // What a feedback batch samples from its colour target (GS pixels), so
+    // the flush copies only that part into the snapshot (Rogue Galaxy:
+    // added).
+    GsRegion sampled{};
     GsPageSet writtenPages{};
     uint32_t firstVertex = 0u;
     uint32_t vertexCount = 0u;
@@ -559,6 +563,8 @@ struct SdlGpuBackend::Impl {
 
     std::vector<GsGpuVertex> vertices;
     std::vector<DrawBatch> batches;
+    // Per batch, the part of its colour target its snapshot copies (flush).
+    std::vector<GsRegion> snapshotRegions;
     // The pages the queued batches write, in total and per target: every
     // primitive asks whether queued draws touch what it reads or writes, and
     // scanning hundreds of batches for each one was a tenth of the worker.
@@ -2092,8 +2098,9 @@ struct SdlGpuBackend::Impl {
                 // pixels no earlier strip of the pass has drawn, so they can
                 // share one snapshot, and then one draw call.
                 draw.feedback = true;
+                draw.sampled = sampledTexels(batch, *color);
                 draw.snapshot = batches.empty() || !batches.back().feedback || batches.back().color != color ||
-                                sampledTexels(batch, *color).intersects(feedbackWritten);
+                                draw.sampled.intersects(feedbackWritten);
                 textureScale = static_cast<float>(color->scale);
                 liveTargetTexa();
             } else if (directSample) {
@@ -2326,12 +2333,14 @@ struct SdlGpuBackend::Impl {
             for (size_t index = open - 2u; index < open; ++index) {
                 batches[index].vertexCount += addedVertices;
                 batches[index].written.merge(draw.written);
+                batches[index].sampled.merge(draw.sampled);
                 batches[index].writtenPages |= draw.writtenPages;
             }
             notePending(draw.color, draw.writtenPages);
         } else if (!alphaPass && open >= 1u && batches.back().sameStateAs(draw)) {
             batches.back().vertexCount += addedVertices;
             batches.back().written.merge(draw.written);
+            batches.back().sampled.merge(draw.sampled);
             batches.back().writtenPages |= draw.writtenPages;
             notePending(draw.color, draw.writtenPages);
         } else {
@@ -2499,14 +2508,46 @@ struct SdlGpuBackend::Impl {
             }
         };
 
-        for (const DrawBatch &batch : batches) {
+        // The part of its colour target each snapshot must copy: a feedback
+        // snapshot is sampled by its batch and by the feedback batches after
+        // it that share it, a destination read by the pixels it draws. A
+        // whole-frame copy per blur strip was most of the 2x frame on a tiled
+        // mobile GPU: about 110 a frame, each a full read and write of the
+        // target (Rogue Galaxy: added).
+        snapshotRegions.assign(batches.size(), GsRegion{});
+        for (size_t index = 0u, owner = SIZE_MAX; index < batches.size(); ++index) {
+            const DrawBatch &batch = batches[index];
+            if (batch.snapshot) {
+                owner = batch.feedback ? index : SIZE_MAX;
+                if (batch.destination)
+                    snapshotRegions[index].merge(batch.written);
+            } else if (!batch.feedback || owner == SIZE_MAX || batches[owner].color != batch.color) {
+                owner = SIZE_MAX;
+            }
+            if (batch.feedback && owner != SIZE_MAX) {
+                GsRegion reach = batch.sampled;
+                if (reach.empty()) {
+                    reach = batch.color->wholeRegion();
+                } else {
+                    // A texel of margin against rounding at the upscaled size.
+                    reach.x0 = reach.x0 > 0u ? reach.x0 - 1u : 0u;
+                    reach.y0 = reach.y0 > 0u ? reach.y0 - 1u : 0u;
+                    reach.x1 += 1u;
+                    reach.y1 += 1u;
+                }
+                snapshotRegions[owner].merge(reach);
+            }
+        }
+
+        for (size_t batchIndex = 0u; batchIndex < batches.size(); ++batchIndex) {
+            const DrawBatch &batch = batches[batchIndex];
             SDL_GPUTexture *sampledTexture = batch.source ? batch.source->texture : batch.texture;
             SDL_GPUTexture *destinationTexture = nullptr;
             if (batch.snapshot) {
                 endPass();
+                const GsRegion &region = snapshotRegions[batchIndex];
                 SDL_GPUTexture *snapshot =
-                    recordSnapshot(commands, *batch.color,
-                                   batch.destination && !batch.feedback ? &batch.written : nullptr);
+                    recordSnapshot(commands, *batch.color, region.empty() ? nullptr : &region);
                 if (!snapshot)
                     return false;
                 if (batch.feedback || !batch.destination)
